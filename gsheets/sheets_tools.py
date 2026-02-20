@@ -288,7 +288,7 @@ async def modify_sheet_values(
     user_google_email: str,
     spreadsheet_id: str,
     range_name: str,
-    values: str,  # <--- SEMPLIFICATO A STRINGA
+    values: Optional[str] = None,
     value_input_option: str = "USER_ENTERED",
     clear_values: bool = False,
 ) -> str:
@@ -299,7 +299,8 @@ async def modify_sheet_values(
         user_google_email (str): The user's Google email address. Required.
         spreadsheet_id (str): The ID of the spreadsheet. Required.
         range_name (str): The range to modify (e.g., "Sheet1!A1:D10", "A1:D10"). Required.
-        values (Optional[Union[str, List[List[str]]]]): 2D array of values to write/update. Can be a JSON string or Python list. Required unless clear_values=True.
+        values (Optional[str]): JSON string representing a 2D array of values to write/update
+            (e.g., '[["Mario", 10], ["Luca", 20]]'). Required unless clear_values=True.
         value_input_option (str): How to interpret input values ("RAW" or "USER_ENTERED"). Defaults to "USER_ENTERED".
         clear_values (bool): If True, clears the range instead of writing values. Defaults to False.
 
@@ -311,30 +312,35 @@ async def modify_sheet_values(
         f"[modify_sheet_values] Invoked. Operation: {operation}, Email: '{user_google_email}', Spreadsheet: {spreadsheet_id}, Range: {range_name}"
     )
 
-    # Parse values if it's a JSON string (MCP passes parameters as JSON strings)
+    values_payload = None
+
+    # Parse values as JSON string (client sends values as text)
     if values is not None and isinstance(values, str):
         try:
             parsed_values = json.loads(values)
             if not isinstance(parsed_values, list):
                 raise ValueError(
-                    f"Values must be a list, got {type(parsed_values).__name__}"
+                    f"Values must be a JSON array of rows, got {type(parsed_values).__name__}"
                 )
             # Validate it's a list of lists
             for i, row in enumerate(parsed_values):
                 if not isinstance(row, list):
                     raise ValueError(
-                        f"Row {i} must be a list, got {type(row).__name__}"
+                        f"Row {i} must be a JSON array, got {type(row).__name__}"
                     )
-            values = parsed_values
+            values_payload = parsed_values
             logger.info(
-                f"[modify_sheet_values] Parsed JSON string to Python list with {len(values)} rows"
+                f"[modify_sheet_values] Parsed JSON string to Python list with {len(parsed_values)} rows"
             )
         except json.JSONDecodeError as e:
-            raise UserInputError(f"Invalid JSON format for values: {e}")
+            raise UserInputError(
+                "Invalid JSON format for 'values'. Expected a JSON string containing a 2D array, "
+                f"for example: [[\"A\", 1], [\"B\", 2]]. Parser error: {e}"
+            )
         except ValueError as e:
             raise UserInputError(f"Invalid values structure: {e}")
 
-    if not clear_values and not values:
+    if not clear_values and not values_payload:
         raise UserInputError(
             "Either 'values' must be provided or 'clear_values' must be True."
         )
@@ -353,7 +359,7 @@ async def modify_sheet_values(
             f"Successfully cleared range '{cleared_range}' for {user_google_email}."
         )
     else:
-        body = {"values": values}
+        body = {"values": values_payload}
 
         result = await asyncio.to_thread(
             service.spreadsheets()
