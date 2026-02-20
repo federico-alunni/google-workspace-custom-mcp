@@ -288,7 +288,7 @@ async def modify_sheet_values(
     user_google_email: str,
     spreadsheet_id: str,
     range_name: str,
-    values: Optional[str] = None,  # <--- SEMPLIFICATO A STRINGA
+    values: str,  # <--- SEMPLIFICATO A STRINGA
     value_input_option: str = "USER_ENTERED",
     clear_values: bool = False,
 ) -> str:
