@@ -288,10 +288,13 @@ async def modify_sheet_values(
     service,
     user_google_email: str,
     spreadsheet_id: str,
-    range_name: str,
+    range_name: Annotated[
+        str,
+        "A1 range to update/clear (e.g., 'Leads!A2:E2'). This tool uses update/clear and does not append automatically.",
+    ],
     values: Annotated[
         Optional[str],
-        'JSON string containing a 2D array of values (rows), e.g. [["A", 1], ["B", 2]]',
+        'JSON string containing a 2D array of values (rows), e.g. [["A", 1], ["B", 2]]. Single-quoted Python-like lists are also accepted, e.g. [[\'A\', 1], [\'B\', 2]].',
     ] = None,
     value_input_option: str = "USER_ENTERED",
     clear_values: bool = False,
@@ -299,12 +302,19 @@ async def modify_sheet_values(
     """
     Modifies values in a specific range of a Google Sheet - can write, update, or clear values.
 
+    Important:
+        This tool calls Sheets values.update/clear. It does NOT append automatically to
+        the next empty row. For append behavior, use a dedicated append tool.
+
     Args:
         user_google_email (str): The user's Google email address. Required.
         spreadsheet_id (str): The ID of the spreadsheet. Required.
-        range_name (str): The range to modify (e.g., "Sheet1!A1:D10", "A1:D10"). Required.
+        range_name (str): A1 range to update/clear (e.g., "Sheet1!A2:E2").
+            Do not use open-ended ranges like "Leads!A:E" if you intend to append rows.
         values (Optional[str]): JSON string representing a 2D array of values to write/update
-            (e.g., '[["Mario", 10], ["Luca", 20]]'). Required unless clear_values=True.
+            (e.g., '[["Mario", 10], ["Luca", 20]]'). Single-quoted Python-like lists are
+            also accepted (e.g., "[['Mario', 10], ['Luca', 20]]"). Required unless
+            clear_values=True.
         value_input_option (str): How to interpret input values ("RAW" or "USER_ENTERED"). Defaults to "USER_ENTERED".
         clear_values (bool): If True, clears the range instead of writing values. Defaults to False.
 
