@@ -7,6 +7,7 @@ This module provides MCP tools for interacting with Google Sheets API.
 import logging
 import asyncio
 import json
+import ast
 import copy
 from typing import Annotated, List, Optional, Union
 
@@ -321,6 +322,20 @@ async def modify_sheet_values(
     if values is not None and isinstance(values, str):
         try:
             parsed_values = json.loads(values)
+        except json.JSONDecodeError:
+            # Fallback for clients that send Python-like literals with single quotes.
+            # Example: [['A', 1], ['B', 2]]
+            try:
+                parsed_values = ast.literal_eval(values)
+            except (ValueError, SyntaxError) as e:
+                raise UserInputError(
+                    "Invalid format for 'values'. Expected a JSON string containing a 2D array, "
+                    "for example: [[\"A\", 1], [\"B\", 2]]. "
+                    "If your client uses single quotes, ensure it still represents a valid list of lists. "
+                    f"Parser error: {e}"
+                )
+
+        try:
             if not isinstance(parsed_values, list):
                 raise ValueError(
                     f"Values must be a JSON array of rows, got {type(parsed_values).__name__}"
@@ -334,11 +349,6 @@ async def modify_sheet_values(
             values_payload = parsed_values
             logger.info(
                 f"[modify_sheet_values] Parsed JSON string to Python list with {len(parsed_values)} rows"
-            )
-        except json.JSONDecodeError as e:
-            raise UserInputError(
-                "Invalid JSON format for 'values'. Expected a JSON string containing a 2D array, "
-                f"for example: [[\"A\", 1], [\"B\", 2]]. Parser error: {e}"
             )
         except ValueError as e:
             raise UserInputError(f"Invalid values structure: {e}")
